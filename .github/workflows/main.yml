@@ -12,19 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
-      - name: Print PowerVR sections
+      - name: Search video_core
         run: |
-          python3 - << 'EOF'
-          def show(path, needle, before=10, after=30):
-              print(f"=== {path} [{needle}] ===")
-              lines = open(path, encoding="utf-8").read().splitlines()
-              for idx, l in enumerate(lines):
-                  if needle in l:
-                      for j in range(max(0, idx-before), min(len(lines), idx+after)):
-                          print(f"{j+1}: {lines[j]}")
-                      print("---")
-          show("src/video_core/renderer_vulkan/vk_pipeline_cache.cpp", "maxVertexInputAttributes", 10, 25)
-          show("src/video_core/vulkan_common/vulkan_device.cpp", "fillModeNonSolid", 10, 25)
-          show("src/video_core/vulkan_common/vulkan_device.cpp", "PowerVR", 5, 25)
-          EOF
+          grep -rnE "GetMaxVertexInput|fillModeNonSolid|fill_mode_non_solid|IMAGINATION|hostQueryReset|host_query_reset" src/video_core/ || true
           
