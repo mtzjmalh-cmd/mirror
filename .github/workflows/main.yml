@@ -26,16 +26,22 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Install tools
+      - name: Install host tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build nasm pkg-config
+          sudo apt-get install -y ninja-build nasm pkg-config autoconf glslang-tools
+
+      - name: Install Android CMake 3.31.6 and NDK
+        run: |
+          SDK_MGR=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager | head -n 1)
+          yes | "$SDK_MGR" --licenses > /dev/null || true
+          "$SDK_MGR" "cmake;3.31.6" "ndk;30.0.16138531"
 
       - name: Build APK
         working-directory: src/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleMainlineDebug --no-daemon
+          ./gradlew assembleMainlineRelWithDebInfo --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
