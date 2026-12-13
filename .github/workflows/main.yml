@@ -38,10 +38,9 @@ jobs:
           "$SDK_MGR" "cmake;3.31.6" "ndk;30.0.16138531"
 
       - name: Build APK
-        working-directory: src/android
         run: |
-          chmod +x gradlew
-          ./gradlew assembleMainlineRelWithDebInfo --no-daemon
+          chmod +x src/android/gradlew .ci/android/build.sh
+          ./.ci/android/build.sh -b RelWithDebInfo
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
