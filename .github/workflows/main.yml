@@ -1,4 +1,4 @@
-name: Build Eden Android
+name: Inspect PowerVR
 
 on:
   push:
@@ -6,71 +6,25 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  inspect:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          submodules: recursive
           fetch-depth: 1
-
-      - name: Patch PowerVR fp16
+      - name: Print PowerVR sections
         run: |
           python3 - << 'EOF'
-          p = "src/video_core/renderer_vulkan/vk_pipeline_cache.cpp"
-          s = open(p, "r", encoding="utf-8").read()
-          reps = [
-              ("const VkDriverId driver_id{device.GetDriverID()};",
-               "const VkDriverId driver_id{device.GetDriverID()};\n    const bool is_pvr = static_cast<u32>(driver_id) == 7;"),
-              (".has_broken_fp16_float_controls = driver_id == VK_DRIVER_ID_NVIDIA_PROPRIETARY,",
-               ".has_broken_fp16_float_controls = (driver_id == VK_DRIVER_ID_NVIDIA_PROPRIETARY) || is_pvr,"),
-              (".support_float16 = device.IsFloat16Supported(),",
-               ".support_float16 = is_pvr ? false : device.IsFloat16Supported(),"),
-              (".needs_demote_reorder = driver_id == VK_DRIVER_ID_AMD_PROPRIETARY ||",
-               ".needs_demote_reorder = is_pvr || driver_id == VK_DRIVER_ID_AMD_PROPRIETARY ||"),
-          ]
-          for old, new in reps:
-              assert old in s, f"Missing: {old}"
-              s = s.replace(old, new, 1)
-          open(p, "w", encoding="utf-8").write(s)
-          print("Patched vk_pipeline_cache.cpp successfully!")
-          for i, line in enumerate(s.splitlines(), 1):
-              if 450 <= i <= 490:
-                  print(f"{i}: {line}")
+          def show(path, needle, before=10, after=30):
+              print(f"=== {path} [{needle}] ===")
+              lines = open(path, encoding="utf-8").read().splitlines()
+              for idx, l in enumerate(lines):
+                  if needle in l:
+                      for j in range(max(0, idx-before), min(len(lines), idx+after)):
+                          print(f"{j+1}: {lines[j]}")
+                      print("---")
+          show("src/video_core/renderer_vulkan/vk_pipeline_cache.cpp", "maxVertexInputAttributes", 10, 25)
+          show("src/video_core/vulkan_common/vulkan_device.cpp", "fillModeNonSolid", 10, 25)
+          show("src/video_core/vulkan_common/vulkan_device.cpp", "PowerVR", 5, 25)
           EOF
-
-      - name: Free disk space
-        run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
-          df -h
-
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - name: Install host tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ninja-build nasm pkg-config autoconf glslang-tools
-
-      - name: Install Android CMake 3.31.6 and NDK
-        run: |
-          SDK_MGR=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager | head -n 1)
-          yes | "$SDK_MGR" --licenses > /dev/null || true
-          "$SDK_MGR" "cmake;3.31.6" "ndk;30.0.16138531"
-
-      - name: Build APK
-        run: |
-          chmod +x src/android/gradlew .ci/android/build.sh
-          ./.ci/android/build.sh -b RelWithDebInfo
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Eden-PowerVR-APK
-          path: src/android/app/build/outputs/apk/**/*.apk
-          if-no-files-found: error
           
