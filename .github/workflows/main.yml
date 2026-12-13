@@ -15,6 +15,31 @@ jobs:
           submodules: recursive
           fetch-depth: 1
 
+      - name: Patch PowerVR fp16
+        run: |
+          python3 - << 'EOF'
+          p = "src/video_core/renderer_vulkan/vk_pipeline_cache.cpp"
+          s = open(p, "r", encoding="utf-8").read()
+          reps = [
+              ("const VkDriverId driver_id{device.GetDriverID()};",
+               "const VkDriverId driver_id{device.GetDriverID()};\n    const bool is_pvr = static_cast<u32>(driver_id) == 7;"),
+              (".has_broken_fp16_float_controls = driver_id == VK_DRIVER_ID_NVIDIA_PROPRIETARY,",
+               ".has_broken_fp16_float_controls = (driver_id == VK_DRIVER_ID_NVIDIA_PROPRIETARY) || is_pvr,"),
+              (".support_float16 = device.IsFloat16Supported(),",
+               ".support_float16 = is_pvr ? false : device.IsFloat16Supported(),"),
+              (".needs_demote_reorder = driver_id == VK_DRIVER_ID_AMD_PROPRIETARY ||",
+               ".needs_demote_reorder = is_pvr || driver_id == VK_DRIVER_ID_AMD_PROPRIETARY ||"),
+          ]
+          for old, new in reps:
+              assert old in s, f"Missing: {old}"
+              s = s.replace(old, new, 1)
+          open(p, "w", encoding="utf-8").write(s)
+          print("Patched vk_pipeline_cache.cpp successfully!")
+          for i, line in enumerate(s.splitlines(), 1):
+              if 450 <= i <= 490:
+                  print(f"{i}: {line}")
+          EOF
+
       - name: Free disk space
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
