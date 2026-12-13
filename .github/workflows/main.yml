@@ -12,7 +12,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
-      - name: Search video_core
+      - name: Inspect details
         run: |
-          grep -rnE "GetMaxVertexInput|fillModeNonSolid|fill_mode_non_solid|IMAGINATION|hostQueryReset|host_query_reset" src/video_core/ || true
+          python3 - << 'EOF'
+          def show_range(p, a, b):
+              print(f"=== {p}:{a}-{b} ===")
+              lines = open(p, encoding="utf-8").read().splitlines()
+              for i in range(max(0, a-1), min(len(lines), b)):
+                  print(f"{i+1}: {lines[i]}")
+          show_range("src/video_core/renderer_vulkan/vk_graphics_pipeline.cpp", 715, 770)
+          EOF
+          grep -rnE "PolygonMode|polygonMode|Missing required|device_memory|HOST_COHERENT" src/video_core/vulkan_common/ src/video_core/renderer_vulkan/ | head -n 60 || true
           
