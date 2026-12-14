@@ -126,11 +126,43 @@ jobs:
           # 6. vk_pipeline_cache.cpp: Safe shader profile & shared memory clamp for PowerVR
           patch_file(
               "src/video_core/renderer_vulkan/vk_pipeline_cache.cpp",
-              "    const bool needs_shared_mem_clamp = driver_id == VK_DRIVER_ID_QUALCOMM_PROPRIETARY ||\n"
-              "                                        driver_id == VK_DRIVER_ID_ARM_PROPRIETARY;",
-              "    const bool needs_shared_mem_clamp = driver_id == VK_DRIVER_ID_QUALCOMM_PROPRIETARY ||\n"
-              "                                        driver_id == VK_DRIVER_ID_ARM_PROPRIETARY ||\n"
-              "                                        driver_id == VK_DRIVER_ID_IMAGINATION_PROPRIETARY;",
+              "        .has_broken_fp32_denorm_flush = driver_id == VK_DRIVER_ID_QUALCOMM_PROPRIETARY,",
+              "        .has_broken_fp32_denorm_flush = driver_id == VK_DRIVER_ID_QUALCOMM_PROPRIETARY || driver_id == VK_DRIVER_ID_IMAGINATION_PROPRIETARY,",
+              "vk_pipeline_cache fp32 denorm flush"
+          )
+
+          patch_file(
+              "src/video_core/renderer_vulkan/vk_pipeline_cache.cpp",
+              "        .has_broken_spirv_subgroup_shuffle = driver_id == VK_DRIVER_ID_QUALCOMM_PROPRIETARY,",
+              "        .has_broken_spirv_subgroup_shuffle = driver_id == VK_DRIVER_ID_QUALCOMM_PROPRIETARY || driver_id == VK_DRIVER_ID_IMAGINATION_PROPRIETARY,",
+              "vk_pipeline_cache subgroup shuffle"
+          )
+
+          patch_file(
+              "src/video_core/renderer_vulkan/vk_pipeline_cache.cpp",
+              "        .support_float16 = device.IsFloat16Supported(),\n"
+              "        .support_int64 = device.IsShaderInt64Supported(),\n"
+              "        .needs_demote_reorder = driver_id == VK_DRIVER_ID_AMD_PROPRIETARY ||\n"
+              "                                driver_id == VK_DRIVER_ID_AMD_OPEN_SOURCE ||\n"
+              "                                driver_id == VK_DRIVER_ID_SAMSUNG_PROPRIETARY,",
+              "        .support_float16 = device.IsFloat16Supported() && driver_id != VK_DRIVER_ID_IMAGINATION_PROPRIETARY,\n"
+              "        .support_int64 = device.IsShaderInt64Supported(),\n"
+              "        .needs_demote_reorder = driver_id == VK_DRIVER_ID_AMD_PROPRIETARY ||\n"
+              "                                driver_id == VK_DRIVER_ID_AMD_OPEN_SOURCE ||\n"
+              "                                driver_id == VK_DRIVER_ID_SAMSUNG_PROPRIETARY ||\n"
+              "                                driver_id == VK_DRIVER_ID_IMAGINATION_PROPRIETARY,",
+              "vk_pipeline_cache float16 and demote reorder"
+          )
+
+          patch_file(
+              "src/video_core/renderer_vulkan/vk_pipeline_cache.cpp",
+              "    const bool needs_shared_mem_clamp =\n"
+              "        driver_id == VK_DRIVER_ID_QUALCOMM_PROPRIETARY ||\n"
+              "        driver_id == VK_DRIVER_ID_ARM_PROPRIETARY;",
+              "    const bool needs_shared_mem_clamp =\n"
+              "        driver_id == VK_DRIVER_ID_QUALCOMM_PROPRIETARY ||\n"
+              "        driver_id == VK_DRIVER_ID_ARM_PROPRIETARY ||\n"
+              "        driver_id == VK_DRIVER_ID_IMAGINATION_PROPRIETARY;",
               "vk_pipeline_cache shared mem clamp"
           )
           EOF
