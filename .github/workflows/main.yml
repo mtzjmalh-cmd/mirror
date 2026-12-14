@@ -1,4 +1,4 @@
-name: Deep Render Inspect
+name: Inspect Driver Workarounds
 
 on:
   push:
@@ -14,33 +14,17 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Inspect Render Pipeline & Features
+      - name: Inspect Device Workarounds
         run: |
           python3 - << 'EOF'
-          import re
-
           def show(path, start, end):
               print(f"\n=== {path}:{start}-{end} ===")
-              try:
-                  with open(path, "r", errors="replace") as f:
-                      lines = f.readlines()
-                  for i in range(max(0, start - 1), min(len(lines), end)):
-                      print(f"{i+1}: {lines[i]}", end="")
-              except Exception as e:
-                  print(f"ERR: {e}")
+              with open(path, "r", errors="replace") as f:
+                  lines = f.readlines()
+              for i in range(max(0, start - 1), min(len(lines), end)):
+                  print(f"{i+1}: {lines[i]}", end="")
 
-          show("src/video_core/renderer_vulkan/vk_texture_cache.cpp", 3140, 3205)
-          show("src/video_core/renderer_vulkan/vk_graphics_pipeline.cpp", 120, 210)
-          show("src/video_core/renderer_vulkan/vk_descriptor_buffer.cpp", 1, 90)
-          show("src/video_core/renderer_vulkan/vk_blit_screen.cpp", 121, 260)
-          show("src/video_core/renderer_vulkan/vk_swapchain.cpp", 1, 140)
-          show("src/video_core/renderer_vulkan/vk_scheduler.cpp", 1, 120)
-
-          print("\n=== vulkan_device.cpp features ===")
-          pat = re.compile(r"(synchronization2|dynamic_rendering|descriptor_buffer|push_descriptor|vertex_input|extended_dynamic_state|timeline_semaphore|driver_id|vendorID)")
-          with open("src/video_core/vulkan_common/vulkan_device.cpp", "r", errors="replace") as f:
-              for idx, line in enumerate(f, 1):
-                  if re.findall(pat, line):
-                      print(f"{idx}: {line}", end="")
+          show("src/video_core/vulkan_common/vulkan_device.cpp", 455, 565)
+          show("src/video_core/vulkan_common/vulkan_device.cpp", 1260, 1345)
           EOF
           
