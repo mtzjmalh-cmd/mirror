@@ -10,9 +10,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Inspect Mobile Workarounds
+      - name: Deep Graphics Inspect
         run: |
           python3 - << 'EOF'
+          import os, re
+
+          print("=== 1. TILER / FORMAT / BARRIER CALLERS ===")
+          pat = re.compile(r"IsTiler|D24_UNORM|MustEmulate|barrier_feedback|emulate_bgr|VK_FORMAT_FEATURE|IsFormatSupported|SupportsConditionalBarriers", re.I)
+          for root, _, files in os.walk("src/video_core"):
+              for fn in sorted(files):
+                  if fn.endswith((".cpp", ".h")):
+                      p = os.path.join(root, fn)
+                      with open(p, errors="ignore") as f:
+                          for idx, line in enumerate(f, 1):
+                              if re.findall(pat, line):
+                                  print(f"{p}:{idx}: {line.strip()}")
+
           def show(path, start, end):
               print(f"\n=== {path}:{start}-{end} ===")
               with open(path, errors="ignore") as f:
@@ -20,14 +33,9 @@ jobs:
               for i in range(max(0, start-1), min(len(lines), end)):
                   print(f"{i+1}: {lines[i]}", end='')
 
-          show("src/video_core/renderer_vulkan/vk_pipeline_cache.cpp", 355, 460)
-          show("src/video_core/renderer_vulkan/vk_pipeline_cache.cpp", 1005, 1035)
-          show("src/video_core/vulkan_common/vulkan_device.h", 320, 355)
-          show("src/video_core/vulkan_common/vulkan_device.cpp", 965, 1000)
-          show("src/video_core/renderer_vulkan/vk_query_cache.cpp", 235, 265)
-          show("src/video_core/renderer_vulkan/vk_query_cache.cpp", 1515, 1545)
-          show("src/video_core/renderer_vulkan/vk_buffer_cache.cpp", 355, 385)
-          show("src/video_core/renderer_vulkan/vk_buffer_cache.cpp", 585, 615)
-          show("src/video_core/vulkan_common/vulkan_memory_allocator.cpp", 235, 305)
+          show("src/video_core/renderer_vulkan/vk_render_pass_cache.cpp", 121, 280)
+          show("src/video_core/renderer_vulkan/maxwell_to_vk.cpp", 1, 200)
+          show("src/video_core/renderer_vulkan/vk_texture_cache.cpp", 1, 160)
+          show("src/video_core/renderer_vulkan/vk_rasterizer.cpp", 1, 140)
           EOF
           
