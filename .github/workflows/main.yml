@@ -1,6 +1,8 @@
 name: Inspect PowerVR
 
 on:
+  push:
+    branches: [ master ]
   workflow_dispatch:
 
 jobs:
@@ -8,26 +10,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Comprehensive Vulkan Inspect
+      - name: Inspect Mobile Workarounds
         run: |
           python3 - << 'EOF'
-          import os, re
-
-          print("=== 1. FILE LIST ===")
-          for d in ["src/video_core/renderer_vulkan", "src/video_core/vulkan_common"]:
-              print(d, sorted(os.listdir(d)))
-
-          print("\n=== 2. VENDOR / DRIVER WORKAROUNDS IN VIDEO_CORE ===")
-          pat = re.compile(r"IsMali|IsAdreno|IsQualcomm|IsPowerVR|IsImagination|IsMoltenVK|VendorId|driver_id|DriverId|Imagination|PowerVR", re.I)
-          for root, _, files in os.walk("src/video_core"):
-              for fn in sorted(files):
-                  if fn.endswith((".cpp", ".h")):
-                      p = os.path.join(root, fn)
-                      with open(p, errors="ignore") as f:
-                          for idx, line in enumerate(f, 1):
-                              if re.findall(pat, line):
-                                  print(f"{p}:{idx}: {line.strip()}")
-
           def show(path, start, end):
               print(f"\n=== {path}:{start}-{end} ===")
               with open(path, errors="ignore") as f:
@@ -35,9 +20,14 @@ jobs:
               for i in range(max(0, start-1), min(len(lines), end)):
                   print(f"{i+1}: {lines[i]}", end='')
 
-          show("src/video_core/renderer_vulkan/vk_pipeline_cache.cpp", 460, 620)
-          show("src/video_core/vulkan_common/vulkan_memory_allocator.cpp", 1, 140)
-          show("src/video_core/renderer_vulkan/vk_render_pass_cache.cpp", 1, 120)
-          show("src/video_core/renderer_vulkan/vk_blit_screen.cpp", 1, 120)
+          show("src/video_core/renderer_vulkan/vk_pipeline_cache.cpp", 355, 460)
+          show("src/video_core/renderer_vulkan/vk_pipeline_cache.cpp", 1005, 1035)
+          show("src/video_core/vulkan_common/vulkan_device.h", 320, 355)
+          show("src/video_core/vulkan_common/vulkan_device.cpp", 965, 1000)
+          show("src/video_core/renderer_vulkan/vk_query_cache.cpp", 235, 265)
+          show("src/video_core/renderer_vulkan/vk_query_cache.cpp", 1515, 1545)
+          show("src/video_core/renderer_vulkan/vk_buffer_cache.cpp", 355, 385)
+          show("src/video_core/renderer_vulkan/vk_buffer_cache.cpp", 585, 615)
+          show("src/video_core/vulkan_common/vulkan_memory_allocator.cpp", 235, 305)
           EOF
           
