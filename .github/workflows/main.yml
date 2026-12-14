@@ -1,98 +1,43 @@
-name: Build Eden Android
+name: Inspect PowerVR
 
 on:
-  push:
-    branches: [ master ]
   workflow_dispatch:
 
 jobs:
-  build:
+  inspect:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-          fetch-depth: 1
-
-      - name: Patch PowerVR Phase 2
+      - uses: actions/checkout@v4
+      - name: Comprehensive Vulkan Inspect
         run: |
           python3 - << 'EOF'
-          p1 = "src/video_core/renderer_vulkan/vk_pipeline_cache.cpp"
-          s1 = open(p1, encoding="utf-8").read()
-          for old, new in [
-              ("const VkDriverId driver_id{device.GetDriverID()};",
-               "const VkDriverId driver_id{device.GetDriverID()};\n    const bool is_pvr = static_cast<u32>(driver_id) == 7;"),
-              (".support_explicit_workgroup_layout = device.IsKhrWorkgroupMemoryExplicitLayoutSupported(),",
-               ".support_explicit_workgroup_layout = is_pvr ? false : device.IsKhrWorkgroupMemoryExplicitLayoutSupported(),"),
-              (".support_shader_quad_control = device.IsKhrShaderQuadControlSupported(),",
-               ".support_shader_quad_control = is_pvr ? false : device.IsKhrShaderQuadControlSupported(),"),
-              (".has_broken_fp16_float_controls = driver_id == VK_DRIVER_ID_NVIDIA_PROPRIETARY,",
-               ".has_broken_fp16_float_controls = (driver_id == VK_DRIVER_ID_NVIDIA_PROPRIETARY) || is_pvr,"),
-              (".support_float16 = device.IsFloat16Supported(),",
-               ".support_float16 = is_pvr ? false : device.IsFloat16Supported(),"),
-              (".needs_demote_reorder = driver_id == VK_DRIVER_ID_AMD_PROPRIETARY ||",
-               ".needs_demote_reorder = is_pvr || driver_id == VK_DRIVER_ID_AMD_PROPRIETARY ||"),
-          ]:
-              assert old in s1, f"Missing in {p1}: {old}"
-              s1 = s1.replace(old, new, 1)
-          open(p1, "w", encoding="utf-8").write(s1)
+          import os, re
 
-          p2 = "src/video_core/renderer_vulkan/vk_graphics_pipeline.cpp"
-          s2 = open(p2, encoding="utf-8").read()
-          old_attr = "if (!attribute.enabled || !stage_infos[0].loads.Generic(index)) {"
-          new_attr = "if (!attribute.enabled || !stage_infos[0].loads.Generic(index) || attribute.buffer >= device.GetMaxVertexInputBindings() || vertex_attributes.size() >= device.GetMaxVertexInputAttributes()) {"
-          assert old_attr in s2, f"Missing in {p2}: {old_attr}"
-          s2 = s2.replace(old_attr, new_attr, 1)
+          print("=== 1. FILE LIST ===")
+          for d in ["src/video_core/renderer_vulkan", "src/video_core/vulkan_common"]:
+              print(d, sorted(os.listdir(d)))
 
-          old_poly = "MaxwellToVK::PolygonMode(FixedPipelineState::UnpackPolygonMode(key.state.polygon_mode)),"
-          new_poly = "(static_cast<u32>(device.GetDriverID()) == 7) ? VK_POLYGON_MODE_FILL : MaxwellToVK::PolygonMode(FixedPipelineState::UnpackPolygonMode(key.state.polygon_mode)),"
-          assert old_poly in s2, f"Missing in {p2}: {old_poly}"
-          s2 = s2.replace(old_poly, new_poly, 1)
-          open(p2, "w", encoding="utf-8").write(s2)
+          print("\n=== 2. VENDOR / DRIVER WORKAROUNDS IN VIDEO_CORE ===")
+          pat = re.compile(r"IsMali|IsAdreno|IsQualcomm|IsPowerVR|IsImagination|IsMoltenVK|VendorId|driver_id|DriverId|Imagination|PowerVR", re.I)
+          for root, _, files in os.walk("src/video_core"):
+              for fn in sorted(files):
+                  if fn.endswith((".cpp", ".h")):
+                      p = os.path.join(root, fn)
+                      with open(p, errors="ignore") as f:
+                          for idx, line in enumerate(f, 1):
+                              if re.findall(pat, line):
+                                  print(f"{p}:{idx}: {line.strip()}")
 
-          p3 = "src/video_core/vulkan_common/vulkan_device.cpp"
-          s3 = open(p3, encoding="utf-8").read()
-          old_feat = '        } else {                                                                                    \\\n            LOG_ERROR(Render_Vulkan, "Missing required feature {}", #name);'
-          new_feat = '        } else if (physical.GetProperties().vendorID == 0x1010 && (strcmp(#name, "fillModeNonSolid") == 0 || strcmp(#name, "hostQueryReset") == 0)) { \\\n            LOG_INFO(Render_Vulkan, "PowerVR missing feature {} - using fallback", #name);          \\\n        } else {                                                                                    \\\n            LOG_ERROR(Render_Vulkan, "Missing required feature {}", #name);'
-          assert old_feat in s3, f"Missing in {p3}: {old_feat}"
-          s3 = s3.replace(old_feat, new_feat, 1)
-          open(p3, "w", encoding="utf-8").write(s3)
-          print("All Phase 2 PowerVR patches applied!")
+          def show(path, start, end):
+              print(f"\n=== {path}:{start}-{end} ===")
+              with open(path, errors="ignore") as f:
+                  lines = f.readlines()
+              for i in range(max(0, start-1), min(len(lines), end)):
+                  print(f"{i+1}: {lines[i]}", end='')
+
+          show("src/video_core/renderer_vulkan/vk_pipeline_cache.cpp", 460, 620)
+          show("src/video_core/vulkan_common/vulkan_memory_allocator.cpp", 1, 140)
+          show("src/video_core/renderer_vulkan/vk_render_pass_cache.cpp", 1, 120)
+          show("src/video_core/renderer_vulkan/vk_blit_screen.cpp", 1, 120)
           EOF
-
-      - name: Free disk space
-        run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
-          df -h
-
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - name: Install host tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ninja-build nasm pkg-config autoconf glslang-tools
-
-      - name: Install Android CMake 3.31.6 and NDK
-        run: |
-          SDK_MGR=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager | head -n 1)
-          yes | "$SDK_MGR" --licenses > /dev/null || true
-          "$SDK_MGR" "cmake;3.31.6" "ndk;30.0.16138531"
-
-      - name: Build APK
-        run: |
-          chmod +x src/android/gradlew .ci/android/build.sh
-          (cd src/android && ./gradlew ":app:configureCMakeRelWithDebInfo[arm64-v8a]" --no-daemon)
-          ./.ci/android/build.sh -b RelWithDebInfo
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Eden-PowerVR-APK
-          path: src/android/app/build/outputs/apk/**/*.apk
-          if-no-files-found: error
           
